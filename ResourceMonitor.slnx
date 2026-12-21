@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/Solution Items/">
     <File Path=".editorconfig" />
+    <File Path=".format-xaml.json" />
     <File Path=".gitattributes" />
     <File Path=".gitignore" />
     <File Path=".globalconfig" />
@@ -10,7 +11,6 @@
     <File Path="LICENSE" />
     <File Path="README.md" />
     <File Path="ResourceMonitor.sln.DotSettings" />
-    <File Path="Settings.XamlStyler" />
   </Folder>
   <Project Path="ResourceMonitor/ResourceMonitor.csproj" />
 </Solution>

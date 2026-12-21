@@ -10,11 +10,10 @@
         x:Class="ResourceMonitor.Views.MainWindow"
         s:DataContextResolver.Type="{x:Type views:MainWindowViewModel}"
         d:DataContext="{d:DesignInstance Type={x:Type views:MainWindowViewModel}}"
-        Width="200"
-        Height="900"
-        Title="MainWindow"
+        Width="200" Height="900"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
+        Title="MainWindow"
         WindowStyle="None">
 
     <i:Interaction.Behaviors>
