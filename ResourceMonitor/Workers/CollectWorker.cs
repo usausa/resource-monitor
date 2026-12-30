@@ -48,10 +48,18 @@ public sealed class CollectWorker : BackgroundService
 #pragma warning disable CA1031
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        computer.Open();
-        computer.Accept(updateVisitor);
+        try
+        {
+            computer.Open();
+            computer.Accept(updateVisitor);
 
-        SetupSensors();
+            SetupSensors();
+        }
+        catch (Exception ex)
+        {
+            log.ErrorUnknownException(ex);
+            return;
+        }
 
         using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(setting.Interval));
         try
@@ -113,7 +121,7 @@ public sealed class CollectWorker : BackgroundService
 
         if (cpuLoadTotal is not null)
         {
-            collectActions.Add(x => x.CpuLoadTotal = cpuLoadTotal.Value ?? 0);
+            collectActions.Add(x => x.CpuLoadTotal = cpuLoadTotal.Value);
         }
 
         var cpuTemperaturePackage = default(ISensor);
@@ -128,7 +136,7 @@ public sealed class CollectWorker : BackgroundService
 
         if (cpuTemperaturePackage is not null)
         {
-            collectActions.Add(x => x.CpuTemperaturePackage = cpuTemperaturePackage.Value ?? 0);
+            collectActions.Add(x => x.CpuTemperaturePackage = cpuTemperaturePackage.Value);
         }
 
         var cpuPowerPackage = default(ISensor);
@@ -143,14 +151,21 @@ public sealed class CollectWorker : BackgroundService
 
         if (cpuPowerPackage is not null)
         {
-            collectActions.Add(x => x.CpuPowerPackage = cpuPowerPackage.Value ?? 0);
+            collectActions.Add(x => x.CpuPowerPackage = cpuPowerPackage.Value);
         }
+
+        var gpu = FindGpu();
 
         var gpuLoadCore = default(ISensor);
         var gpuLoadMemory = default(ISensor);
         foreach (var sensor in EnumerateGpuSensors(SensorType.Load))
         {
             LogFindSensor("gpu.load", sensor);
+            if (sensor.Hardware != gpu)
+            {
+                continue;
+            }
+
             if (sensor.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
             {
                 gpuLoadCore = sensor;
@@ -163,18 +178,18 @@ public sealed class CollectWorker : BackgroundService
 
         if (gpuLoadCore is not null)
         {
-            collectActions.Add(x => x.GpuLoadCore = gpuLoadCore.Value ?? 0);
+            collectActions.Add(x => x.GpuLoadCore = gpuLoadCore.Value);
         }
         if (gpuLoadMemory is not null)
         {
-            collectActions.Add(x => x.GpuLoadMemory = gpuLoadMemory.Value ?? 0);
+            collectActions.Add(x => x.GpuLoadMemory = gpuLoadMemory.Value);
         }
 
         var gpuTemperatureCore = default(ISensor);
         foreach (var sensor in EnumerateGpuSensors(SensorType.Temperature))
         {
             LogFindSensor("gpu.temperature", sensor);
-            if (sensor.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
+            if ((sensor.Hardware == gpu) && sensor.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))
             {
                 gpuTemperatureCore = sensor;
             }
@@ -182,14 +197,14 @@ public sealed class CollectWorker : BackgroundService
 
         if (gpuTemperatureCore is not null)
         {
-            collectActions.Add(x => x.GpuTemperatureCore = gpuTemperatureCore.Value ?? 0);
+            collectActions.Add(x => x.GpuTemperatureCore = gpuTemperatureCore.Value);
         }
 
         var gpuPowerPackage = default(ISensor);
         foreach (var sensor in EnumerateGpuSensors(SensorType.Power))
         {
             LogFindSensor("gpu.power", sensor);
-            if (sensor.Name.Equals("GPU Package", StringComparison.OrdinalIgnoreCase))
+            if ((sensor.Hardware == gpu) && sensor.Name.Equals("GPU Package", StringComparison.OrdinalIgnoreCase))
             {
                 gpuPowerPackage = sensor;
             }
@@ -197,7 +212,7 @@ public sealed class CollectWorker : BackgroundService
 
         if (gpuPowerPackage is not null)
         {
-            collectActions.Add(x => x.GpuPowerPackage = gpuPowerPackage.Value ?? 0);
+            collectActions.Add(x => x.GpuPowerPackage = gpuPowerPackage.Value);
         }
 
         var gpuMemoryUsed = default(ISensor);
@@ -205,6 +220,11 @@ public sealed class CollectWorker : BackgroundService
         foreach (var sensor in EnumerateGpuSensors(SensorType.SmallData))
         {
             LogFindSensor("gpu.memory", sensor);
+            if (sensor.Hardware != gpu)
+            {
+                continue;
+            }
+
             if (sensor.Name.Equals("GPU Memory Used", StringComparison.OrdinalIgnoreCase))
             {
                 gpuMemoryUsed = sensor;
@@ -221,7 +241,7 @@ public sealed class CollectWorker : BackgroundService
             {
                 var used = gpuMemoryUsed.Value;
                 var total = gpuMemoryTotal.Value;
-                x.GpuMemoryLoad = (float)(used.HasValue && (total > 0) ? used / total * 100 : 0);
+                x.GpuMemoryLoad = total > 0 ? used / total * 100 : null;
             });
         }
 
@@ -237,7 +257,7 @@ public sealed class CollectWorker : BackgroundService
 
         if (memoryLoadPhysical is not null)
         {
-            collectActions.Add(x => x.MemoryLoadPhysical = memoryLoadPhysical.Value ?? 0);
+            collectActions.Add(x => x.MemoryLoadPhysical = memoryLoadPhysical.Value);
         }
     }
 
@@ -257,10 +277,17 @@ public sealed class CollectWorker : BackgroundService
             .SelectMany(EnumerateSensors)
             .Where(x => (x.Hardware.HardwareType == hardwareType) && (x.SensorType == sensorType));
 
+    private IHardware? FindGpu() =>
+        EnumerateGpuSensors(SensorType.Load).LastOrDefault(static x => x.Name.Equals("GPU Core", StringComparison.OrdinalIgnoreCase))?.Hardware ??
+        computer.Hardware.LastOrDefault(static x => IsGpu(x.HardwareType));
+
     private IEnumerable<ISensor> EnumerateGpuSensors(SensorType sensorType) =>
         computer.Hardware
             .SelectMany(EnumerateSensors)
-            .Where(x => (x.Hardware.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel) && (x.SensorType == sensorType));
+            .Where(x => IsGpu(x.Hardware.HardwareType) && (x.SensorType == sensorType));
+
+    private static bool IsGpu(HardwareType hardwareType) =>
+        hardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel;
 
     private static IEnumerable<ISensor> EnumerateSensors(IHardware hardware)
     {

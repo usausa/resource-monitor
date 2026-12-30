@@ -4,11 +4,11 @@ public sealed class StatDataSet
 {
     public event EventHandler<EventArgs>? Updated;
 
-    private readonly float[] buffer;
+    private readonly float?[] buffer;
 
     private int head;
 
-    public float LastValue
+    public float? LastValue
     {
         get
         {
@@ -22,10 +22,10 @@ public sealed class StatDataSet
     public StatDataSet(int capacity)
     {
         Capacity = capacity;
-        buffer = new float[capacity];
+        buffer = new float?[capacity];
     }
 
-    public void Add(float value)
+    public void Add(float? value)
     {
         var index = head;
         head = (head + 1) % Capacity;
@@ -34,7 +34,7 @@ public sealed class StatDataSet
         Updated?.Invoke(this, EventArgs.Empty);
     }
 
-    public float GetValue(int index)
+    public float? GetValue(int index)
     {
         var actualIndex = (head + index) % Capacity;
         return buffer[actualIndex];

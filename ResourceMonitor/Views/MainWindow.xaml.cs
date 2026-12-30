@@ -6,4 +6,12 @@ public partial class MainWindow
     {
         InitializeComponent();
     }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+
+        e.Cancel = true;
+        Hide();
+    }
 }

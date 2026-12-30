@@ -262,7 +262,7 @@ public sealed class StatControl : UserControl
         for (var i = 0; i < values.Capacity; i++)
         {
             var x = i * pointWidth;
-            var normalizedValue = values.GetValue(i) / maxValueForScale;
+            var normalizedValue = values.GetValue(i).GetValueOrDefault() / maxValueForScale;
             var y = height - (normalizedValue * statHeight);
             wavePathBuilder.LineTo(x, y);
         }
@@ -283,12 +283,12 @@ public sealed class StatControl : UserControl
 
         // Line
         using var linePathBuilder = new SKPathBuilder();
-        linePathBuilder.MoveTo(0, height - (values.GetValue(0) / maxValueForScale * statHeight));
+        linePathBuilder.MoveTo(0, height - (values.GetValue(0).GetValueOrDefault() / maxValueForScale * statHeight));
 
         for (var i = 1; i < values.Capacity; i++)
         {
             var x = i * pointWidth;
-            var y = height - (values.GetValue(i) / maxValueForScale * statHeight);
+            var y = height - (values.GetValue(i).GetValueOrDefault() / maxValueForScale * statHeight);
             linePathBuilder.LineTo(x, y);
         }
 
@@ -304,7 +304,7 @@ public sealed class StatControl : UserControl
         if (mouseHoverIndex >= 0)
         {
             var x = mouseHoverIndex * pointWidth;
-            var y = height - (values.GetValue(mouseHoverIndex) / maxValueForScale * statHeight);
+            var y = height - (values.GetValue(mouseHoverIndex).GetValueOrDefault() / maxValueForScale * statHeight);
 
             using var pointPaint = new SKPaint();
             pointPaint.Style = SKPaintStyle.Fill;
@@ -323,7 +323,7 @@ public sealed class StatControl : UserControl
         // Value
         var currentValue = values.LastValue;
         var unit = Unit;
-        var valueText = String.IsNullOrEmpty(unit) ? $"{currentValue:F1}" : $"{currentValue:F1} {unit}";
+        var valueText = currentValue is null ? "-" : String.IsNullOrEmpty(unit) ? $"{currentValue:F1}" : $"{currentValue:F1} {unit}";
 
         using var valuePaint = new SKPaint();
         valuePaint.Color = SKColors.White;
@@ -377,10 +377,10 @@ public sealed class StatControl : UserControl
         skElement.InvalidateVisual();
     }
 
-    private void ShowTooltip(Point position, float value)
+    private void ShowTooltip(Point position, float? value)
     {
         var unit = Unit;
-        tooltipText.Text = String.IsNullOrEmpty(unit) ? $"{value:F1}" : $"{value:F1}{unit}";
+        tooltipText.Text = value is null ? "-" : String.IsNullOrEmpty(unit) ? $"{value:F1}" : $"{value:F1}{unit}";
 
         var offset = TooltipOffset;
         tooltipPopup.HorizontalOffset = position.X + offset.X;

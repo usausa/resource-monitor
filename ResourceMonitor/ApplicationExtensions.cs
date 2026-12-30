@@ -1,7 +1,6 @@
 namespace ResourceMonitor;
 
 using Microsoft.AspNetCore.Builder;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -63,7 +62,9 @@ internal static class ApplicationExtensions
     internal static WebApplicationBuilder ConfigureComponents(this WebApplicationBuilder builder, ProcessorOption option)
     {
         // Setting
-        builder.Services.Configure<MonitorSetting>(builder.Configuration.GetSection("Monitor"));
+        builder.Services.AddOptions<MonitorSetting>()
+            .Bind(builder.Configuration.GetSection("Monitor"))
+            .Validate(static x => x.Interval > 0, "Setting 'Monitor:Interval' must be greater than 0.");
         builder.Services.AddSingleton(p => p.GetRequiredService<IOptions<MonitorSetting>>().Value);
         builder.Services.Configure<WindowSetting>(builder.Configuration.GetSection("Window"));
         builder.Services.AddSingleton(p => p.GetRequiredService<IOptions<WindowSetting>>().Value);

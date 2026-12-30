@@ -93,21 +93,27 @@ public sealed partial class App
         MainWindow = host.Services.GetRequiredService<MainWindow>();
 
         //  Start host
-        await host.StartAsync().ConfigureAwait(false);
+        await host.StartAsync().ConfigureAwait(true);
 
         // Update
         notifyIcon.Text = "Monitoring";
         MainWindow.Show();
     }
 
-    // ReSharper disable once AsyncVoidEventHandlerMethod
-    protected override async void OnExit(ExitEventArgs e)
+    protected override void OnExit(ExitEventArgs e)
     {
-        // Stop host
-        await host.StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-        host.Dispose();
+        try
+        {
+            // Stop host
+            // ReSharper disable once AccessToDisposedClosure
+            Task.Run(() => host.StopAsync(TimeSpan.FromSeconds(5))).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            host.Dispose();
 
-        notifyIcon.Dispose();
+            notifyIcon.Dispose();
+        }
     }
 
     //--------------------------------------------------------------------------------
